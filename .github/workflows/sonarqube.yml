@@ -1,0 +1,49 @@
+name: SonarQube Cloud Analysis
+
+# Trigger analysis on push to specific branches and on pull requests
+on:
+  push:
+    branches:
+      - main
+      - master
+      - develop
+      - sq-analysis-agent-test4  # Your current working branch
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+jobs:
+  sonarqube:
+    name: SonarQube Scan
+    runs-on: ubuntu-latest
+    
+    steps:
+      # Checkout the code with full git history for better analysis
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          # Disable shallow clone for improved relevancy of reporting
+          fetch-depth: 0
+      
+      # Optional: Set up Python environment (if you need to run tests or generate coverage)
+      # Uncomment the section below if you want to run tests and generate coverage reports
+      # - name: Set up Python
+      #   uses: actions/setup-python@v5
+      #   with:
+      #     python-version: '3.11'
+      # 
+      # - name: Install dependencies
+      #   run: |
+      #     python -m pip install --upgrade pip
+      #     pip install -r requirements.txt
+      #     pip install pytest pytest-cov  # For test coverage
+      # 
+      # - name: Run tests with coverage
+      #   run: |
+      #     pytest --cov=. --cov-report=xml
+      
+      # Run SonarQube scan
+      - name: SonarQube Scan
+        uses: SonarSource/sonarqube-scan-action@v7
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          # Note: SONAR_HOST_URL is not needed for SonarQube Cloud
