@@ -16,20 +16,27 @@ def get_db_connection():
     return conn
 
 def init_db():
-    if not os.path.exists(DATABASE):
-        conn = get_db_connection()
-        conn.execute('''
-            CREATE TABLE expenses (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                description TEXT NOT NULL,
-                amount REAL NOT NULL,
-                category TEXT NOT NULL,
-                date TEXT NOT NULL,
-                created_at TEXT DEFAULT CURRENT_TIMESTAMP
-            )
-        ''')
-        conn.commit()
-        conn.close()
+    conn = get_db_connection()
+    conn.execute('''
+        CREATE TABLE IF NOT EXISTS expenses (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            description TEXT NOT NULL,
+            amount REAL NOT NULL,
+            category TEXT NOT NULL,
+            date TEXT NOT NULL,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        )
+    ''')
+    conn.execute('''
+        CREATE TABLE IF NOT EXISTS budgets (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            category TEXT NOT NULL UNIQUE,
+            monthly_limit REAL NOT NULL,
+            updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+        )
+    ''')
+    conn.commit()
+    conn.close()
 
 @app.route('/')
 def index():
@@ -179,6 +186,54 @@ def get_categories():
     categories = conn.execute('SELECT DISTINCT category FROM expenses ORDER BY category').fetchall()
     conn.close()
     return jsonify([row['category'] for row in categories])
+
+
+@app.route('/api/budget', methods=['GET'])
+def get_budgets():
+    month = request.args.get('month', datetime.now().strftime('%Y-%m'))
+    conn = get_db_connection()
+    budgets = conn.execute('SELECT * FROM budgets ORDER BY category').fetchall()
+    result = []
+    for b in budgets:
+        spent = conn.execute(
+            "SELECT COALESCE(SUM(amount), 0) as spent FROM expenses "
+            "WHERE category = ? AND strftime('%Y-%m', date) = ?",
+            (b['category'], month)
+        ).fetchone()['spent']
+        remaining = b['monthly_limit'] - spent
+        result.append({
+            'category': b['category'],
+            'monthly_limit': b['monthly_limit'],
+            'spent': round(spent, 2),
+            'remaining': round(remaining, 2),
+            'over_budget': spent > b['monthly_limit']
+        })
+    conn.close()
+    return jsonify({'month': month, 'budgets': result})
+
+
+@app.route('/api/budget', methods=['POST'])
+def set_budget():
+    data = request.json
+    if not data or 'category' not in data or 'monthly_limit' not in data:
+        return jsonify({'error': 'category and monthly_limit are required'}), 400
+    try:
+        limit = float(data['monthly_limit'])
+        if limit <= 0:
+            return jsonify({'error': 'monthly_limit must be greater than 0'}), 400
+    except (ValueError, TypeError):
+        return jsonify({'error': 'Invalid monthly_limit'}), 400
+    conn = get_db_connection()
+    conn.execute(
+        'INSERT INTO budgets (category, monthly_limit, updated_at) VALUES (?, ?, ?)'
+        ' ON CONFLICT(category) DO UPDATE SET monthly_limit = excluded.monthly_limit,'
+        ' updated_at = excluded.updated_at',
+        (data['category'], limit, datetime.now().isoformat())
+    )
+    conn.commit()
+    conn.close()
+    return jsonify({'message': f"Budget for '{data['category']}' set to ${limit:.2f}"}), 201
+
 
 if __name__ == '__main__':
     init_db()
