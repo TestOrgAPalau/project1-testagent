@@ -6,13 +6,25 @@ A full-stack web application for managing personal expenses with a Flask backend
 
 ```
 Project1/
-├── app.py                 # Flask backend API
-├── requirements.txt       # Python dependencies
-├── templates/
-│   └── index.html        # Frontend HTML
-└── static/
-    ├── style.css         # Frontend styling
-    └── script.js         # Frontend JavaScript
+├── app/
+│   ├── __init__.py            # Application factory (create_app)
+│   ├── models/
+│   │   ├── __init__.py
+│   │   └── expense.py         # DB connection & schema initialisation
+│   ├── routes/
+│   │   ├── __init__.py
+│   │   └── expenses.py        # Flask Blueprint — all API & page routes
+│   ├── static/
+│   │   ├── style.css          # Frontend styling
+│   │   └── script.js          # Frontend JavaScript
+│   └── templates/
+│       └── index.html         # Frontend HTML
+├── tests/
+│   └── __init__.py
+├── config.py                  # Configuration (database path, etc.)
+├── run.py                     # Application entry point
+├── requirements.txt           # Python dependencies
+└── sonar-project.properties   # SonarQube configuration
 ```
 
 ## Setup & Installation
@@ -24,7 +36,7 @@ Project1/
 
 2. **Run the application:**
    ```bash
-   python app.py
+   python run.py
    ```
 
 3. **Open in browser:**
