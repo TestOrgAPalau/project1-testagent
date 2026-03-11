@@ -19,12 +19,7 @@ Configure SonarQube integration for Maven projects. This skill reads `pom.xml`, 
 **Version JSON:**
 `https://downloads.sonarsource.com/sonarqube/update/scannermaven.json`
 
-## Documentation Fetching Strategy
-
-| URL pattern | Required tool |
-|---|---|
-| `docs.sonarsource.com` | Use your environment's **browser-capable fetch tool** (e.g., web/fetch, WebFetch, url_context, or equivalent). **NOT curl.** |
-| `downloads.sonarsource.com/sonarqube/update/scannermaven.json` | **curl or wget is acceptable** |
+Follow the fetch policy defined in `SonarArchitect.agent.md` (Available Tools section).
 
 ## Processing Steps
 
@@ -43,7 +38,7 @@ Run: `curl -s https://downloads.sonarsource.com/sonarqube/update/scannermaven.js
 
 Extract the latest version from the JSON response.
 
-**Completion condition:** Do not proceed to Step 4 until you have the exact version string from the JSON. If the curl command fails, use the browser-capable fetch tool on the Server documentation URL as fallback to find the version in code examples.
+**Completion condition:** Do not proceed to Step 4 until you have the exact version string from the JSON. If the curl command fails, fetch the Server documentation URL with `.md` appended and extract the version from code examples as fallback.
 
 **Step 4:** Verify `pom.xml` has the correct configuration:
 - `sonar.projectKey` is set (required)
@@ -131,6 +126,4 @@ required_files: [pom.xml — modified]
 
 ## Usage Instructions
 
-**For SonarArchitectGuide:** Include documentation links and explain Maven concepts when relevant.
-
-**For SonarArchitectLight:** Execute all Processing Steps silently. Produce the Output Contract. Do not include links or explanations in responses.
+**For SonarArchitect:** Execute all Processing Steps silently. Produce the Output Contract. Do not include links or explanations in responses.

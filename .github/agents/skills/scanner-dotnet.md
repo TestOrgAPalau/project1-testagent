@@ -19,12 +19,7 @@ Configure SonarQube integration for .NET projects. This skill locates the soluti
 **Version JSON:**
 `https://downloads.sonarsource.com/sonarqube/update/scannermsbuild.json`
 
-## Documentation Fetching Strategy
-
-| URL pattern | Required tool |
-|---|---|
-| `docs.sonarsource.com` | Use your environment's **browser-capable fetch tool** (e.g., web/fetch, WebFetch, url_context, or equivalent). **NOT curl.** |
-| `downloads.sonarsource.com/sonarqube/update/scannermsbuild.json` | **curl or wget is acceptable** |
+Follow the fetch policy defined in `SonarArchitect.agent.md` (Available Tools section).
 
 ## Processing Steps
 
@@ -33,7 +28,7 @@ Execute these steps in order. Do not skip any step.
 **Step 1:** Locate the solution or project file using file search tools.
 - Look for `.sln` files first (preferred for multi-project solutions)
 - If no `.sln`, look for `.csproj`, `.vbproj`, or `.fsproj`
-- Note the directory containing the solution/project file — all three steps (begin/build/end) must run from this directory
+- Note the directory containing the solution/project file — all required commands (begin/build/test/end) must run from this directory
 
 **Step 2:** Check for existing configuration:
 - Look for `.config/dotnet-tools.json` — indicates local tool installation
@@ -45,7 +40,7 @@ Run: `curl -s https://downloads.sonarsource.com/sonarqube/update/scannermsbuild.
 
 Extract the latest version from the JSON response.
 
-**Completion condition:** Do not proceed to Step 4 until you have the exact version string from the JSON. If the curl command fails, use the browser-capable fetch tool on the Server documentation URL as fallback.
+**Completion condition:** Do not proceed to Step 4 until you have the exact version string from the JSON. If the curl command fails, fetch the Server documentation URL with `.md` appended and extract the version from code examples as fallback.
 
 **Step 4:** Detect test projects for coverage configuration:
 - Look for `*Test.csproj`, `*.Tests.csproj`, or `*Spec.csproj` files
@@ -53,9 +48,9 @@ Extract the latest version from the JSON response.
 
 **Step 5:** Populate the Output Contract below.
 
-## Build Commands — Three-Step Pattern
+## Build Commands — Four-Step Pattern
 
-All .NET SonarQube analysis follows this mandatory three-step sequence, all executed from the same working directory:
+All .NET SonarQube analysis follows this mandatory four-step sequence, all executed from the same working directory:
 
 ```bash
 # Step 1: Begin analysis
@@ -133,6 +128,4 @@ required_files: [list of files modified or created]
 
 ## Usage Instructions
 
-**For SonarArchitectGuide:** Include documentation links and explain the three-step .NET scanner process when relevant.
-
-**For SonarArchitectLight:** Execute all Processing Steps silently. Produce the Output Contract. Do not include links or explanations in responses.
+**For SonarArchitect:** Execute all Processing Steps silently. Produce the Output Contract. Do not include links or explanations in responses.

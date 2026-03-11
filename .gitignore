@@ -11,3 +11,4 @@ expenses.db
 .vscode/
 .idea/
 *.log
+.github/agents/

@@ -21,12 +21,7 @@ This skill does **not** explain concepts or include documentation links in respo
 | Cloud | `https://docs.sonarsource.com/sonarqube-cloud/advanced-setup/ci-based-analysis/gitlab-ci` |
 | Server | `https://docs.sonarsource.com/sonarqube-server/devops-platform-integration/gitlab-integration/adding-analysis-to-gitlab-ci-cd` |
 
-## Documentation Fetching Strategy
-
-| URL pattern | Required tool |
-|---|---|
-| `docs.sonarsource.com` | Append `.md` to the URL and fetch with **curl** (e.g., `curl "https://docs.sonarsource.com/...page.md"`) — returns the full page content as Markdown |
-| `downloads.sonarsource.com` JSON files | curl or wget is acceptable |
+Follow the fetch policy defined in `SonarArchitect.agent.md` (Available Tools section).
 
 ## Scanner Approach Determination
 
@@ -130,6 +125,4 @@ required_files: [list of files to create or modify]
 
 ## Usage Instructions
 
-**For SonarArchitectGuide:** Include documentation links and explain GitLab CI concepts when relevant.
-
-**For SonarArchitectLight:** Execute all Processing Steps silently. Produce the Output Contract. Do not include links or explanations in responses.
+**For SonarArchitect:** Execute all Processing Steps silently. Produce the Output Contract. Do not include links or explanations in responses.

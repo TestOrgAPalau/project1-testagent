@@ -18,12 +18,7 @@ For CLI scanner projects, the scanner tool version is resolved by the platform s
 | Cloud | `https://docs.sonarsource.com/sonarqube-cloud/advanced-setup/ci-based-analysis/sonarscanner-cli` |
 | Server | `https://docs.sonarsource.com/sonarqube-server/analyzing-source-code/scanners/sonarscanner` |
 
-## Documentation Fetching Strategy
-
-| URL pattern | Required tool |
-|---|---|
-| `docs.sonarsource.com` | Use your environment's **browser-capable fetch tool** (e.g., web/fetch, WebFetch, url_context, or equivalent). **NOT curl.** |
-| `downloads.sonarsource.com` JSON files | curl or wget is acceptable |
+Follow the fetch policy defined in `SonarArchitect.agent.md` (Available Tools section).
 
 ## Processing Steps
 
@@ -133,6 +128,7 @@ scanner: cli
 tool_version: n/a                        ← always n/a; version is resolved by platform skill
 build_commands: ["sonar-scanner"]        ← the platform action/image/pipe handles this
 sonar_properties_file: sonar-project.properties
+working_directory: [path relative to repository root, or "." for root]
 sonar_project_key: [value from prerequisites]
 sonar_organization: [value from prerequisites, or "N/A" for Server]
 sonar_host_url: [resolved instance URL or Server URL]
@@ -154,6 +150,4 @@ sonar_project_properties_content: |
 
 ## Usage Instructions
 
-**For SonarArchitectGuide:** Include documentation links and explain `sonar-project.properties` structure and language-specific coverage setup when relevant.
-
-**For SonarArchitectLight:** Execute all Processing Steps silently. Produce the Output Contract including the complete `sonar-project.properties` content with resolved values. Do not include links or explanations in responses.
+**For SonarArchitect:** Execute all Processing Steps silently. Produce the Output Contract including the complete `sonar-project.properties` content with resolved values. Do not include links or explanations in responses.
