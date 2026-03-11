@@ -1,136 +1,150 @@
 ---
 name: platform-azure-devops
-description: Azure DevOps integration for SonarQube Cloud and Server. Use this when setting up SonarQube analysis with Azure Pipelines.
+description: Azure DevOps integration for SonarQube Cloud and Server. Determines scanner approach, fetches current task versions from documentation, and produces an Output Contract for pipeline-creation.
 ---
 
 # Azure DevOps Platform Skill
 
-This skill provides Azure DevOps-specific documentation and guidance for SonarQube integration.
+## IMPORTANT — Scope
 
-**IMPORTANT - Scope of This Skill:**
-- This skill is ONLY for Azure Pipelines structure and platform-specific configuration
-- Provides pipeline examples, task syntax, triggers, service connections, and Azure DevOps-specific features
-- For scanner parameters, properties, and configuration: Refer to scanner-* skills (scanner-maven, scanner-gradle, scanner-dotnet, scanner-cli)
-- Fetch pipeline examples from documentation, adapt scanner configuration from scanner skills
+This skill is responsible for:
+1. **Determining** the scanner approach for Azure DevOps based on build system
+2. **Fetching** current task versions from official documentation
+3. **Producing** a complete Output Contract before pipeline-creation runs
 
-## Official Documentation
-
-### SonarQube Cloud
-- **Main Documentation**: https://docs.sonarsource.com/sonarqube-cloud/advanced-setup/ci-based-analysis/azure-pipelines/adding-analysis-to-build-pipeline
-
-### SonarQube Server
-- **Main Documentation**: https://docs.sonarsource.com/sonarqube-server/devops-platform-integration/azure-devops-integration/adding-analysis-to-pipeline
+This skill does **not** explain concepts or include documentation links in responses. It acts.
 
 ## Prerequisites
 
-**Required Extension:**
-- Install **SonarQube** extension from Azure DevOps Marketplace
-- Extension provides tasks: `SonarQubePrepare`, `SonarQubeAnalyze`, `SonarQubePublish`
+The **SonarQube extension** must be installed from the Azure DevOps Marketplace before the pipeline can run. This provides the `SonarQubePrepare`, `SonarQubeAnalyze`, and `SonarQubePublish` tasks.
+
+## Official Documentation
+
+| SonarQube Type | Documentation URL |
+|---|---|
+| Cloud | `https://docs.sonarsource.com/sonarqube-cloud/advanced-setup/ci-based-analysis/azure-pipelines/adding-analysis-to-build-pipeline` |
+| Server | `https://docs.sonarsource.com/sonarqube-server/devops-platform-integration/azure-devops-integration/adding-analysis-to-pipeline` |
 
 ## Documentation Fetching Strategy
 
-**IMPORTANT - SonarQube documentation pages require JavaScript rendering:**
-SonarQube documentation pages are dynamically rendered. A raw HTTP request (curl, wget) will NOT return the actual page content.
+| URL pattern | Required tool |
+|---|---|
+| `docs.sonarsource.com` | Append `.md` to the URL and fetch with **curl** (e.g., `curl "https://docs.sonarsource.com/...page.md"`) — returns the full page content as Markdown |
+| `downloads.sonarsource.com` JSON files | curl or wget is acceptable |
 
-Use your environment's browser-capable fetch tool to access these URLs:
-- ❌ Do NOT use curl or wget for docs.sonarsource.com pages
-- ✅ USE whichever tool in your environment can render JavaScript pages (e.g., web/fetch, WebFetch, url_context, or equivalent)
+## Scanner Approach Determination
 
-**Fallback Approach:**
-- If working with SonarQube Cloud, first fetch from the Cloud documentation URL
-- If the Cloud documentation lacks complete pipeline examples, also fetch from the Server documentation URL as a fallback
-- If working with SonarQube Server, first fetch from the Server documentation URL
-- If the Server documentation lacks complete pipeline examples, also fetch from the Cloud documentation URL as a fallback
-- Adapt any server-specific or cloud-specific details when using fallback documentation
+Azure DevOps uses the `SonarQubePrepare` task for **all** project types. The task mode changes based on the build system:
 
-## Azure DevOps Implementation
+| Build system | Scanner approach | SonarQubePrepare mode |
+|---|---|---|
+| Maven (`pom.xml`) | maven | `Maven` mode — wraps `mvn` task |
+| Gradle (`build.gradle` / `build.gradle.kts`) | gradle | `Gradle` mode — wraps `gradle` task |
+| .NET (`.csproj` / `.sln`) | dotnet | `MSBuild` mode — wraps `dotnet build` |
+| Everything else (JS, TS, Python, Go, PHP, Ruby, etc.) | cli | `CLI` mode — uses SonarQube CLI |
 
-### Scanner Implementation
+**Scanner approach is decided here, not in pipeline-creation.**
 
-**Scanner selection is defined in pipeline-creation skill. This section covers Azure DevOps-specific implementation.**
+## Processing Steps
 
-**IMPORTANT: Azure DevOps uses SonarQube extension tasks for ALL project types.**
-The extension tasks adapt based on the scanner mode selected:
+Execute these steps in order. Do not skip any step.
 
-### Extension Task Pattern
+**Step 1:** Determine scanner approach from the table above using the project-detection output.
 
-All scanners use the same task pattern with different modes:
+**Step 2:** ⛔ STOP — Fetch the appropriate documentation page NOW using curl with `.md` appended to the URL.
+- For Cloud: fetch the Cloud documentation URL above with `.md` appended
+- For Server: fetch the Server documentation URL above with `.md` appended
+- If the primary URL lacks complete examples, fetch the other URL as fallback and adapt
+- **Do not proceed until you have fetched the documentation page.**
 
-1. **Maven Projects**
-   - `SonarQubePrepare` (scanner mode: Maven) + Maven task + `SonarQubePublish`
-   - See: scanner-maven skill
+**Step 3:** From the fetched documentation, extract:
+- The current version numbers for `SonarQubePrepare`, `SonarQubeAnalyze`, and `SonarQubePublish` tasks (e.g., `@6`)
+- The correct task configuration for the detected scanner approach (Maven/Gradle/MSBuild/CLI mode)
 
-2. **Gradle Projects**
-   - `SonarQubePrepare` (scanner mode: Gradle) + Gradle task + `SonarQubePublish`
-   - See: scanner-gradle skill
+**Completion condition:** Do not proceed to Step 4 until you have extracted the task version number. If the page could not be fetched, stop and inform the user.
 
-3. **.NET Projects**
-   - `SonarQubePrepare` (scanner mode: MSBuild) + build task + `SonarQubeAnalyze` + `SonarQubePublish`
-   - See: scanner-dotnet skill
+**Step 4:** Read the corresponding scanner skill file to get scanner-specific configuration details.
 
-4. **CLI Scanner Projects** (JavaScript/TypeScript/Python/Other)
-   - `SonarQubePrepare` (scanner mode: CLI) + `SonarQubeAnalyze` + `SonarQubePublish`
-   - Extension handles scanner installation and execution
-   - See: scanner-cli skill
+Wait for the scanner skill's Output Contract before completing this skill's Output Contract.
 
-Fetch examples from official documentation to get latest task versions and configuration.
+**Step 5:** Populate the Output Contract below with all resolved values. Use the **Reference: Platform-Specific Configuration Defaults** section below for checkout, task patterns, variable configuration, and caching.
 
-## Platform-Specific Configuration
+## Reference: Platform-Specific Configuration Defaults
 
-### Service Connection Setup
-1. **Location**: Project Settings → Service connections
-2. Create new service connection → SonarQube
-3. **Configure**:
-   - Server URL: Your SonarQube URL or `https://sonarcloud.io` (EU) / `https://sonarqube.us` (US)
-   - Token: Your SonarQube token
-   - Connection name: e.g., `SonarQube-Connection`
-- See: devops-setup-instructions skill
+### Checkout (fetch full history)
+```yaml
+steps:
+  - checkout: self
+    fetchDepth: 0  # Required for accurate blame information and new code detection
+```
 
-### Variable Configuration (Alternative)
-- **Location**: Pipelines → Library → Variable groups
-- **Required variables**:
-  - `SONAR_TOKEN` (mark as Secret)
-  - `SONAR_HOST_URL` (Server only)
-- See: security-practices skill
-
-### Pipeline Triggers
-- Configure `trigger.branches` for push events
-- Configure `pr.branches` for pull request events
-
-### Checkout Configuration
-- Use `fetchDepth: 0` for full git history
-
-## Common Configurations
+### PR Decoration
+Configure the Azure DevOps integration in SonarQube (Project Settings → DevOps Platform Integration) to enable automatic PR decoration.
 
 ### Quality Gate
-The `SonarQubePublish` task automatically waits for quality gate results.
+The `SonarQubePublish` task waits for the quality gate result and fails the pipeline if the gate fails.
 
-### Pull Request Decoration
-Configure Azure DevOps integration in SonarQube for automatic PR decoration.
+### Common Task Pattern (for all scanner approaches)
+```yaml
+steps:
+  - task: SonarQubePrepare@6       # version resolved from docs
+    inputs:
+      SonarQube: 'SonarQube-Connection'   # or SonarCloud service connection
+      scannerMode: '[Maven | Gradle | MSBuild | CLI]'
+      projectKey: '$(SONAR_PROJECT_KEY)'
+      # additional inputs vary by mode
 
-## Best Practices
+  # --- build step goes here ---
 
-1. **Use service connection**: Preferred over manual variables
-2. **Fetch full history**: Always set `fetchDepth: 0`
-3. **Mark secrets**: Mark `SONAR_TOKEN` as Secret
-4. **Version tasks**: Use specific task versions (e.g., `@5`)
-5. **Separate jobs**: Run analysis in dedicated job for clarity
+  - task: SonarQubeAnalyze@6       # .NET and CLI only; Maven/Gradle use SonarQubePublish directly
+  - task: SonarQubePublish@6
+    inputs:
+      pollingTimeoutSec: '300'
+```
 
-## Task Versions
+### Variable Configuration
 
-**Check latest versions before use:**
-- Use a browser-capable fetch tool to verify current task versions in official documentation
-- Typical format: `SonarQubePrepare@5`, `SonarQubeAnalyze@5`, `SonarQubePublish@5`
+| Variable | Flags | When required |
+|---|---|---|
+| `$(SONAR_TOKEN)` | Secret | Always |
+| `$(SONAR_HOST_URL)` | — | Always |
+
+Use Pipelines → Library → Variable groups (recommended) or Pipeline → Variables.
+
+**For Server:** Also create a Service Connection: Project Settings → Service connections → New → SonarQube.
+
+### Caching
+```yaml
+- task: Cache@2
+  inputs:
+    key: 'sonar | "$(Agent.OS)"'
+    path: $(SONAR_USER_HOME)/cache
+    cacheHitVar: SONAR_CACHE_HIT
+```
+
+## Output Contract
+
+This contract must be fully populated before pipeline-creation runs. No field may contain "TODO", "fetch from docs", or a placeholder.
+
+```
+platform: azure-devops
+scanner_approach: [maven | gradle | dotnet | cli]       ← resolved in Step 1
+task_version: [e.g., "6"]                                ← resolved in Step 3 (version number for @N suffix)
+pipeline_file: azure-pipelines.yml
+build_commands: [exact commands or task inputs]          ← resolved from scanner skill Output Contract
+sonar_project_key: [value from prerequisites]
+sonar_organization: [value from prerequisites, or "N/A" for Server]
+sonar_host_url: [resolved instance URL or Server URL]
+service_connection_name: [name of the SonarQube service connection]
+required_variables: [SONAR_TOKEN, SONAR_HOST_URL]
+required_files: [list of files to create or modify]
+extension_required: true
+```
+
+`task_version` MUST be fetched in Processing Steps above before this field is populated. Do not guess the version number.
 
 ## Usage Instructions
 
-**For SonarArchitectGuide:**
-- Include documentation links in responses
-- Explain Azure DevOps concepts when relevant
-- Mention service connection setup
+**For SonarArchitectGuide:** Include documentation links and explain Azure DevOps task concepts when relevant. Mention the extension installation requirement.
 
-**For SonarArchitectLight:**
-- Use a browser-capable fetch tool to check latest task versions in official documentation
-- Update or create `azure-pipelines.yml` with appropriate scanner
-- Remind users to install extension and set up service connection
-- Do NOT include links in responses
+**For SonarArchitectLight:** Execute all Processing Steps silently. Produce the Output Contract. Remind users to install the extension and configure the service connection. Do not include links in responses.

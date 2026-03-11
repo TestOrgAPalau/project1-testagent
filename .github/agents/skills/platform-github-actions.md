@@ -1,116 +1,140 @@
 ---
 name: platform-github-actions
-description: GitHub Actions integration for SonarQube Cloud and Server. Use this when setting up SonarQube analysis with GitHub Actions workflows.
+description: GitHub Actions integration for SonarQube Cloud and Server. Determines scanner approach, fetches current documentation, and produces an Output Contract for pipeline-creation.
 ---
 
 # GitHub Actions Platform Skill
 
-This skill provides GitHub Actions-specific documentation and guidance for SonarQube integration.
+## IMPORTANT — Scope
 
-**IMPORTANT - Scope of This Skill:**
-- This skill is ONLY for GitHub Actions workflow structure and platform-specific configuration
-- Provides pipeline examples, workflow syntax, triggers, secrets setup, and GitHub Actions-specific features
-- For scanner parameters, properties, and configuration: Refer to scanner-* skills (scanner-maven, scanner-gradle, scanner-dotnet, scanner-cli)
-- Access pipeline examples from documentation, adapt scanner configuration from scanner skills
+This skill is responsible for:
+1. **Determining** the scanner approach for GitHub Actions based on build system
+2. **Fetching** current workflow examples and tool versions from official documentation
+3. **Producing** a complete Output Contract before pipeline-creation runs
+
+This skill does **not** explain concepts or include documentation links in responses. It acts.
 
 ## Official Documentation
 
-### SonarQube Cloud
-- **Main Documentation**: https://docs.sonarsource.com/sonarqube-cloud/advanced-setup/ci-based-analysis/github-actions-for-sonarcloud
-- **GitHub Action Repository**: https://github.com/SonarSource/sonarqube-scan-action
-
-### SonarQube Server
-- **Main Documentation**: https://docs.sonarsource.com/sonarqube-server/devops-platform-integration/github-integration/adding-analysis-to-github-actions-workflow
-- **GitHub Action Repository**: https://github.com/SonarSource/sonarqube-scan-action
+| SonarQube Type | Documentation URL |
+|---|---|
+| Cloud | `https://docs.sonarsource.com/sonarqube-cloud/advanced-setup/ci-based-analysis/github-actions-for-sonarcloud` |
+| Server | `https://docs.sonarsource.com/sonarqube-server/devops-platform-integration/github-integration/adding-analysis-to-github-actions-workflow` |
+| Action repository | `https://github.com/SonarSource/sonarqube-scan-action` |
 
 ## Documentation Fetching Strategy
 
-**IMPORTANT - SonarQube documentation pages require JavaScript rendering:**
-SonarQube documentation pages are dynamically rendered. A raw HTTP request (curl, wget) will NOT return the actual page content.
+| URL pattern | Required tool |
+|---|---|
+| `docs.sonarsource.com` | Append `.md` to the URL and fetch with **curl** (e.g., `curl "https://docs.sonarsource.com/...page.md"`) — returns the full page content as Markdown |
+| `downloads.sonarsource.com` JSON files | curl or wget is acceptable |
 
-Use your environment's browser-capable fetch tool to access these URLs:
-- ❌ Do NOT use curl or wget for docs.sonarsource.com pages
-- ✅ USE whichever tool in your environment can render JavaScript pages (e.g., web/fetch, WebFetch, url_context, or equivalent)
+## Scanner Approach Determination
 
-**Fallback Approach:**
-- If working with SonarQube Cloud, first fetch from the Cloud documentation URL
-- If the Cloud documentation lacks complete pipeline examples, also fetch from the Server documentation URL as a fallback
-- If working with SonarQube Server, first fetch from the Server documentation URL
-- If the Server documentation lacks complete pipeline examples, also fetch from the Cloud documentation URL as a fallback
-- Adapt any server-specific or cloud-specific details when using fallback documentation
+Select the scanner approach based on the build system detected by project-detection:
 
-## GitHub Actions Implementation
+| Build system | Scanner approach | What runs in the workflow |
+|---|---|---|
+| Maven (`pom.xml`) | maven | `mvn clean verify sonar:sonar` |
+| Gradle (`build.gradle` / `build.gradle.kts`) | gradle | `./gradlew test jacocoTestReport sonar` |
+| .NET (`.csproj` / `.sln`) | dotnet | `dotnet sonarscanner begin` → `dotnet build` → `dotnet sonarscanner end` |
+| Everything else (JS, TS, Python, Go, PHP, Ruby, etc.) | cli | `sonarsource/sonarqube-scan-action` |
 
-### Scanner Implementation
+**Scanner approach is decided here, not in pipeline-creation.**
 
-**Scanner selection is defined in pipeline-creation skill. This section covers GitHub Actions-specific implementation.**
+## Processing Steps
 
-### When to Use SonarQube Scan Action
+Execute these steps in order. Do not skip any step.
 
-Use `sonarsource/sonarqube-scan-action` for **CLI scanner projects only**:
-- JavaScript/TypeScript/Python/PHP/Go/Ruby (without Maven/Gradle/.NET)
-- Projects that require `sonar-project.properties`
-- See: scanner-cli skill for configuration
+**Step 1:** Determine scanner approach from the table above using the project-detection Output.
 
-**Example:**
+**Step 2:** ⛔ STOP — Fetch the appropriate documentation page NOW using curl with `.md` appended to the URL.
+- For Cloud: fetch the Cloud documentation URL above with `.md` appended
+- For Server: fetch the Server documentation URL above with `.md` appended
+- If the primary URL lacks complete examples, fetch the other URL as fallback and adapt
+- **Do not proceed until you have fetched the documentation page.**
+
+**Step 3:** From the fetched documentation, extract:
+- For `cli` scanner approach: look in the **"Setting up your workflow file"** section — extract the latest version tag of `sonarsource/sonarqube-scan-action` used in the example (e.g., `v5`). This is the `tool_version`.
+- For `maven`, `gradle`, or `dotnet` approach: look in the **"Configuring the build.yml file"** section — extract the corresponding `SonarScanner for Maven` / `SonarScanner for Gradle` / `SonarScanner for .NET` workflow example. Use this as the reference template. No action version applies.
+- The recommended `actions/checkout` version (typically `v4`)
+- The recommended `actions/cache` version (typically `v4`) if caching is shown
+
+**Completion condition:** Do not proceed to Step 4 until you have extracted the tool version or workflow template from the documentation. If the page could not be fetched, stop and inform the user.
+
+**Step 4:** Read the corresponding scanner skill file to get scanner-specific configuration details:
+- `scanner-maven.md` for maven approach
+- `scanner-gradle.md` for gradle approach
+- `scanner-dotnet.md` for dotnet approach
+- `scanner-cli.md` for cli approach
+
+Wait for the scanner skill's Output Contract before completing this skill's Output Contract.
+
+**Step 5:** Populate the Output Contract below with all resolved values. Use the **Reference: Platform-Specific Configuration Defaults** section below for checkout, caching, branch triggers, and secrets.
+
+## Reference: Platform-Specific Configuration Defaults
+
+### Checkout
 ```yaml
-- uses: sonarsource/sonarqube-scan-action@v7  # Check latest version
-  env:
-    SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+- uses: actions/checkout@v4
+  with:
+    fetch-depth: 0  # Required for accurate blame information and new code detection
 ```
 
-### Build Tool Integration
+### Caching (recommended)
+```yaml
+- uses: actions/cache@v4
+  with:
+    path: ~/.sonar/cache
+    key: ${{ runner.os }}-sonar
+    restore-keys: ${{ runner.os }}-sonar
+```
 
-**For Maven/Gradle/.NET projects, run scanner commands directly in workflow:**
-- **Maven**: Run `mvn sonar:sonar` (see: scanner-maven skill)
-- **Gradle**: Run `./gradlew sonar` (see: scanner-gradle skill)
-- **.NET**: Run `dotnet sonarscanner begin/build/end` (see: scanner-dotnet skill)
+### Branch Triggers
+```yaml
+on:
+  push:
+    branches:
+      - main
+      - master
+      - "develop/**"
+      - "feature/**"
+  pull_request:
+    branches:
+      - main
+      - master
+```
 
-Access examples from official documentation to obtain latest versions and configuration. 
+### Required Secrets
 
-## Platform-Specific Configuration
+| Secret | When required |
+|---|---|
+| `SONAR_TOKEN` | Always |
+| `SONAR_HOST_URL` | Server only, or Cloud (set to the instance URL) |
 
-### Workflow Triggers
-- Configure `on.push.branches` to include target branches
-- Include `on.pull_request` for PR analysis and decoration
+## Output Contract
 
-### Secrets Configuration
-- **Location**: Repository → Settings → Secrets and variables → Actions
-- **Required secrets**:
-  - `SONAR_TOKEN` (both Cloud and Server)
-  - `SONAR_HOST_URL` (Server only)
-- See: security-practices and devops-setup-instructions skills
+This contract must be fully populated before pipeline-creation runs. No field may contain "TODO", "fetch from docs", or a placeholder.
 
-### Checkout Configuration
-- Always use `fetch-depth: 0` for full git history (accurate blame information)
-- Use `actions/checkout@v4` or latest
+```
+platform: github-actions
+scanner_approach: [maven | gradle | dotnet | cli]       ← resolved in Step 1
+tool_version: [exact version string]                     ← resolved in Step 3 (e.g., "v5" for action, or "N/A" for build-tool scanners)
+checkout_action_version: [e.g., "v4"]                   ← resolved in Step 3
+cache_action_version: [e.g., "v4"]                      ← resolved in Step 3
+workflow_file: .github/workflows/sonarqube.yml
+build_commands: [exact commands to run]                  ← resolved from scanner skill Output Contract
+sonar_project_key: [value from prerequisites]
+sonar_organization: [value from prerequisites, or "N/A" for Server]
+sonar_host_url: [resolved instance URL or Server URL]
+required_secrets: [SONAR_TOKEN, SONAR_HOST_URL]
+required_files: [list of files to create or modify]
+```
 
-### Caching`
-- Cache `~/.sonar/cache` to speed up analysis
-- Use `actions/cache@v4` or latest with appropriate cache key
-
-## Common Configurations
-
-### Pull Request Decoration
-Automatically enabled when using GitHub integration in SonarQube Cloud/Server.
-
-### Quality Gate Status Check
-The action automatically fails the workflow if quality gate fails.
-
-## Best Practices
-
-1. **Use latest action version**: Always access https://github.com/SonarSource/sonarqube-scan-action to check latest version
-2. **Matrix builds**: Run analysis only once, not in matrix strategy
-3. **Branch protection**: Don't require SonarQube check on protected branches until setup is complete
-4. **Permissions**: Ensure workflow has necessary permissions for PR comments
+`tool_version` MUST be fetched in Processing Steps above before this field is populated. Do not guess or use a stale version.
 
 ## Usage Instructions
 
-**For SonarArchitectGuide:**
-- Include documentation links in responses
-- Explain GitHub Actions concepts when relevant
+**For SonarArchitectGuide:** Include documentation links and explain GitHub Actions concepts when relevant.
 
-**For SonarArchitectLight:**
-- ⛔ STOP - Use a browser-capable fetch tool (NOT curl) to check latest action version in official documentation
-- Create `.github/workflows/sonarqube.yml` with appropriate scanner
-- Do NOT include links in responses
+**For SonarArchitectLight:** Execute all Processing Steps silently. Produce the Output Contract. Do not include links or explanations in responses.

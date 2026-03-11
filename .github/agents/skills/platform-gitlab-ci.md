@@ -1,118 +1,135 @@
 ---
 name: platform-gitlab-ci
-description: GitLab CI integration for SonarQube Cloud and Server. Use this when setting up SonarQube analysis with GitLab CI/CD pipelines.
+description: GitLab CI integration for SonarQube Cloud and Server. Determines scanner approach, fetches current documentation, and produces an Output Contract for pipeline-creation.
 ---
 
 # GitLab CI Platform Skill
 
-This skill provides GitLab CI-specific documentation and guidance for SonarQube integration.
+## IMPORTANT — Scope
 
-**IMPORTANT - Scope of This Skill:**
-- This skill is ONLY for GitLab CI pipeline structure and platform-specific configuration
-- Provides pipeline examples, job syntax, triggers, variables setup, and GitLab CI-specific features
-- For scanner parameters, properties, and configuration: Refer to scanner-* skills (scanner-maven, scanner-gradle, scanner-dotnet, scanner-cli)
-- Access pipeline examples from documentation, adapt scanner configuration from scanner skills
+This skill is responsible for:
+1. **Determining** the scanner approach for GitLab CI based on build system
+2. **Fetching** current pipeline examples and image versions from official documentation
+3. **Producing** a complete Output Contract before pipeline-creation runs
+
+This skill does **not** explain concepts or include documentation links in responses. It acts.
 
 ## Official Documentation
 
-### SonarQube Cloud
-- **Main Documentation**: https://docs.sonarsource.com/sonarqube-cloud/advanced-setup/ci-based-analysis/gitlab-ci
-
-### SonarQube Server
-- **Main Documentation**: https://docs.sonarsource.com/sonarqube-server/devops-platform-integration/gitlab-integration/adding-analysis-to-gitlab-ci-cd
+| SonarQube Type | Documentation URL |
+|---|---|
+| Cloud | `https://docs.sonarsource.com/sonarqube-cloud/advanced-setup/ci-based-analysis/gitlab-ci` |
+| Server | `https://docs.sonarsource.com/sonarqube-server/devops-platform-integration/gitlab-integration/adding-analysis-to-gitlab-ci-cd` |
 
 ## Documentation Fetching Strategy
 
-**IMPORTANT - SonarQube documentation pages require JavaScript rendering:**
-SonarQube documentation pages are dynamically rendered. A raw HTTP request (curl, wget) will NOT return the actual page content.
+| URL pattern | Required tool |
+|---|---|
+| `docs.sonarsource.com` | Append `.md` to the URL and fetch with **curl** (e.g., `curl "https://docs.sonarsource.com/...page.md"`) — returns the full page content as Markdown |
+| `downloads.sonarsource.com` JSON files | curl or wget is acceptable |
 
-Use your environment's browser-capable fetch tool to access these URLs:
-- ❌ Do NOT use curl or wget for docs.sonarsource.com pages
-- ✅ USE whichever tool in your environment can render JavaScript pages (e.g., web/fetch, WebFetch, url_context, or equivalent)
+## Scanner Approach Determination
 
-**Fallback Approach:**
-- If working with SonarQube Cloud, first fetch from the Cloud documentation URL
-- If the Cloud documentation lacks complete pipeline examples, also fetch from the Server documentation URL as a fallback
-- If working with SonarQube Server, first fetch from the Server documentation URL
-- If the Server documentation lacks complete pipeline examples, also fetch from the Cloud documentation URL as a fallback
-- Adapt any server-specific or cloud-specific details when using fallback documentation
+Select the scanner approach based on the build system detected by project-detection:
 
-## GitLab CI Implementation
+| Build system | Scanner approach | What runs in the job |
+|---|---|---|
+| Maven (`pom.xml`) | maven | `mvn clean verify sonar:sonar` in a `maven` Docker image |
+| Gradle (`build.gradle` / `build.gradle.kts`) | gradle | `./gradlew test jacocoTestReport sonar` in a `gradle` Docker image |
+| .NET (`.csproj` / `.sln`) | dotnet | `dotnet sonarscanner begin` → `dotnet build` → `dotnet sonarscanner end` in a `.NET SDK` image |
+| Everything else (JS, TS, Python, Go, PHP, Ruby, etc.) | cli | `sonar-scanner` CLI inside `sonarsource/sonar-scanner-cli` image |
 
-### Scanner Implementation
+**Scanner approach is decided here, not in pipeline-creation.**
 
-**Scanner selection is defined in pipeline-creation skill. This section covers GitLab CI-specific implementation.**
+**Critical:** Do **not** use `:latest` image tags. Always pin to a specific version extracted from documentation.
 
-### When to Use sonar-scanner-cli Docker Image
+## Processing Steps
 
-Use `sonarsource/sonar-scanner-cli` Docker image for **CLI scanner projects only**:
-- JavaScript/TypeScript/Python/PHP/Go/Ruby (without Maven/Gradle/.NET)
-- Projects that require `sonar-project.properties`
-- See: scanner-cli skill for configuration
+Execute these steps in order. Do not skip any step.
 
-**Example:**
-```yaml
-sonarqube-check:
-  image: sonarsource/sonar-scanner-cli:latest
-  variables:
-    SONAR_TOKEN: $SONAR_TOKEN
-  script:
-    - sonar-scanner
-```
+**Step 1:** Determine scanner approach from the table above using the project-detection output.
 
-### Build Tool Integration
+**Step 2:** ⛔ STOP — Fetch the appropriate documentation page NOW using curl with `.md` appended to the URL.
+- For Cloud: fetch the Cloud documentation URL above with `.md` appended
+- For Server: fetch the Server documentation URL above with `.md` appended
+- If the primary URL lacks complete examples, fetch the other URL as fallback and adapt
+- **Do not proceed until you have fetched the documentation page.**
 
-**For Maven/Gradle/.NET projects, use appropriate Docker images and run scanner commands:**
-- **Maven**: Use `maven` image with `mvn sonar:sonar` (see: scanner-maven skill)
-- **Gradle**: Use `gradle` image with `./gradlew sonar` (see: scanner-gradle skill)
-- **.NET**: Use `mcr.microsoft.com/dotnet/sdk` image with `dotnet sonarscanner` (see: scanner-dotnet skill)
+**Step 3:** From the fetched documentation, extract:
+- For `cli` approach: extract the latest `sonarsource/sonar-scanner-cli` image tag from the examples in the documentation — this is the `tool_version`. Do not use `:latest`; use the pinned version shown in the example (e.g., `5.0`).
+- For `maven`, `gradle`, or `dotnet` approach: extract the corresponding job example from the documentation — use this as the reference template when creating the pipeline. No image version applies.
 
-Fetch examples from official documentation to get latest versions and configuration.
+**Completion condition:** Do not proceed to Step 4 until you have extracted a specific, pinned image version for `cli`, or the job template for build-tool approaches. If the page could not be fetched, stop and inform the user.
 
-## Platform-Specific Configuration
+**Step 4:** Read the corresponding scanner skill file to get scanner-specific configuration details.
 
-### Variables Configuration
-- **Location**: Project → Settings → CI/CD → Variables
-- **Required variables**:
-  - `SONAR_TOKEN` (mark as Masked and Protected)
-  - `SONAR_HOST_URL` (Server only, mark as Protected)
-- See: security-practices and devops-setup-instructions skills
+Wait for the scanner skill's Output Contract before completing this skill's Output Contract.
+
+**Step 5:** Populate the Output Contract below with all resolved values. Use the **Reference: Platform-Specific Configuration Defaults** section below for git depth, caching, pipeline triggers, and variables.
+
+## Reference: Platform-Specific Configuration Defaults
 
 ### Git Depth
-- Always set `GIT_DEPTH: "0"` for full git history
-- Can be set as variable or in job
+```yaml
+variables:
+  GIT_DEPTH: "0"  # Required for accurate blame information and new code detection
+```
 
 ### Caching
-- Cache `.sonar/cache` to speed up analysis
-- Define cache key and paths in job configuration
+```yaml
+cache:
+  key: "${CI_JOB_NAME}"
+  paths:
+    - .sonar/cache
+```
 
-### Pipeline Triggers
-- Use `only` or `rules` to trigger on specific branches
-- Include `merge_requests` for MR analysis
+For Maven projects, also cache:
+```yaml
+    - ~/.m2/repository
+```
 
-## Common Configurations
+For Gradle projects, also cache:
+```yaml
+    - ~/.gradle/caches
+```
 
-### Pull Request Decoration
-Configure GitLab integration in SonarQube for automatic MR decoration.
+### Pipeline Triggers (use `rules`, not deprecated `only`)
+```yaml
+rules:
+  - if: $CI_COMMIT_BRANCH == "main"
+  - if: $CI_COMMIT_BRANCH == "master"
+  - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+```
 
-### Quality Gate Integration
-Add a separate job to check quality gate status if needed.
+### Required Variables
 
-## Best Practices
+| Variable | Flags | When required |
+|---|---|---|
+| `$SONAR_TOKEN` | Masked, Protected | Always |
+| `$SONAR_HOST_URL` | Protected | Always |
 
-1. **Use specific Docker images**: Pin to major versions (e.g., `maven:3.9-openjdk-17`)
-2. **Cache appropriately**: Cache `.sonar/cache` to speed up subsequent runs
-3. **Protect variables**: Mark `SONAR_TOKEN` as Masked and Protected
-4. **Full git history**: Always set `GIT_DEPTH: "0"`
-5. **Merge request analysis**: Include `merge_requests` in `only` clause
+## Output Contract
+
+This contract must be fully populated before pipeline-creation runs. No field may contain "TODO", "fetch from docs", or a placeholder.
+
+```
+platform: gitlab-ci
+scanner_approach: [maven | gradle | dotnet | cli]       ← resolved in Step 1
+tool_version: [exact pinned image tag]                   ← resolved in Step 3 (e.g., "5.0" for sonar-scanner-cli)
+pipeline_file: .gitlab-ci.yml
+build_commands: [exact commands to run]                  ← resolved from scanner skill Output Contract
+docker_image: [full image:tag string]                    ← resolved in Step 3
+sonar_project_key: [value from prerequisites]
+sonar_organization: [value from prerequisites, or "N/A" for Server]
+sonar_host_url: [resolved instance URL or Server URL]
+required_variables: [SONAR_TOKEN, SONAR_HOST_URL]
+required_files: [list of files to create or modify]
+```
+
+`tool_version` MUST be a specific pinned version fetched in Processing Steps above. Do not use `:latest`.
 
 ## Usage Instructions
 
-**For SonarArchitectGuide:**
-- Include documentation links in responses
-- Explain GitLab CI concepts when relevant
+**For SonarArchitectGuide:** Include documentation links and explain GitLab CI concepts when relevant.
 
-**For SonarArchitectLight:**
-- Use a browser-capable fetch tool to check latest scanner versions in official documentation
-- Update or create `.gitlab-ci.yml` with appropriate scanner
-- Do NOT include links in responses
+**For SonarArchitectLight:** Execute all Processing Steps silently. Produce the Output Contract. Do not include links or explanations in responses.
