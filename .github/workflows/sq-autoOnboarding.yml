@@ -37,5 +37,7 @@ jobs:
         uses: SonarSource/sonarqube-scan-action@v7
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-          PROJECT_KEY: ${{ inputs.PROJECT_KEY }}
-          ORGANIZATION: ${{ inputs.SONAR_ORGANIZATION }}
+        with:
+          args: >
+            -Dsonar.projectKey=${{ inputs.PROJECT_KEY }}
+            -Dsonar.organization=${{ inputs.SONAR_ORGANIZATION }}
