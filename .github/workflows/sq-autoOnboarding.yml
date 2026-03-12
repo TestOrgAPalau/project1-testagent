@@ -12,6 +12,15 @@ on:
       - main
       - master
   workflow_dispatch:
+    inputs:
+      PROJECT_KEY:
+        description: 'SonarQube project key'
+        required: false
+        default: ''
+      SONAR_ORGANIZATION:
+        description: 'SonarQube Cloud organization key'
+        required: false
+        default: ''
 
 jobs:
   sonarqube:
