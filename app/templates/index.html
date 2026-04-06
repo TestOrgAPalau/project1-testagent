@@ -51,6 +51,7 @@
                 <div class="section-header">
                     <h2>Expenses</h2>
                     <div class="filter-controls">
+                        <input type="text" id="searchQuery" placeholder="Search description...">
                         <select id="filterCategory">
                             <option value="">All Categories</option>
                             <option value="Food">Food</option>
@@ -61,7 +62,13 @@
                             <option value="Health">Health</option>
                             <option value="Other">Other</option>
                         </select>
-                        <button id="clearBtn" class="btn-secondary">Clear All</button>
+                        <input type="date" id="filterStartDate" title="From date">
+                        <input type="date" id="filterEndDate" title="To date">
+                        <input type="number" id="filterMinAmount" step="0.01" min="0" placeholder="Min $">
+                        <input type="number" id="filterMaxAmount" step="0.01" min="0" placeholder="Max $">
+                        <button id="applyFiltersBtn" class="btn-secondary">Apply Filters</button>
+                        <button id="resetFiltersBtn" class="btn-secondary">Reset</button>
+                        <button id="clearBtn" class="btn-danger">Clear All</button>
                     </div>
                 </div>
                 
