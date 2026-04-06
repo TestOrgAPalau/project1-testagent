@@ -5,7 +5,8 @@ document.getElementById('date').valueAsDate = new Date();
 
 // Event Listeners
 document.getElementById('expenseForm').addEventListener('submit', addExpense);
-document.getElementById('filterCategory').addEventListener('change', filterExpenses);
+document.getElementById('applyFiltersBtn').addEventListener('click', filterExpenses);
+document.getElementById('resetFiltersBtn').addEventListener('click', resetFilters);
 document.getElementById('clearBtn').addEventListener('click', clearAllExpenses);
 
 // Load expenses on page load
@@ -97,14 +98,27 @@ async function deleteExpense(id) {
 }
 
 async function filterExpenses() {
+    const q = document.getElementById('searchQuery').value.trim();
     const category = document.getElementById('filterCategory').value;
-    
+    const startDate = document.getElementById('filterStartDate').value;
+    const endDate = document.getElementById('filterEndDate').value;
+    const minAmount = document.getElementById('filterMinAmount').value;
+    const maxAmount = document.getElementById('filterMaxAmount').value;
+
+    const params = new URLSearchParams();
+    if (q) params.append('q', q);
+    if (category) params.append('category', category);
+    if (startDate) params.append('start_date', startDate);
+    if (endDate) params.append('end_date', endDate);
+    if (minAmount) params.append('min_amount', minAmount);
+    if (maxAmount) params.append('max_amount', maxAmount);
+
+    const hasFilters = params.toString().length > 0;
+
     try {
-        let url = `${API_BASE}/expenses`;
-        if (category) {
-            url = `${API_BASE}/expenses/filter?category=${encodeURIComponent(category)}`;
-        }
-        
+        const url = hasFilters
+            ? `${API_BASE}/expenses/filter?${params.toString()}`
+            : `${API_BASE}/expenses`;
         const response = await fetch(url);
         const expenses = await response.json();
         displayExpenses(expenses);
@@ -113,6 +127,16 @@ async function filterExpenses() {
         console.error('Error filtering expenses:', error);
         showAlert('Error filtering expenses', 'error');
     }
+}
+
+function resetFilters() {
+    document.getElementById('searchQuery').value = '';
+    document.getElementById('filterCategory').value = '';
+    document.getElementById('filterStartDate').value = '';
+    document.getElementById('filterEndDate').value = '';
+    document.getElementById('filterMinAmount').value = '';
+    document.getElementById('filterMaxAmount').value = '';
+    loadExpenses();
 }
 
 async function clearAllExpenses() {
