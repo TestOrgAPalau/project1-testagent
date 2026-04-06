@@ -131,6 +131,9 @@ def filter_expenses():
     category = request.args.get('category')
     start_date = request.args.get('start_date')
     end_date = request.args.get('end_date')
+    q = request.args.get('q')
+    min_amount = request.args.get('min_amount')
+    max_amount = request.args.get('max_amount')
 
     query = 'SELECT * FROM expenses WHERE 1=1'
     params = []
@@ -146,6 +149,24 @@ def filter_expenses():
     if end_date:
         query += ' AND date <= ?'
         params.append(end_date)
+
+    if q:
+        query += ' AND description LIKE ?'
+        params.append(f'%{q}%')
+
+    if min_amount:
+        try:
+            query += ' AND amount >= ?'
+            params.append(float(min_amount))
+        except ValueError:
+            return jsonify({'error': 'Invalid min_amount'}), 400
+
+    if max_amount:
+        try:
+            query += ' AND amount <= ?'
+            params.append(float(max_amount))
+        except ValueError:
+            return jsonify({'error': 'Invalid max_amount'}), 400
 
     query += ' ORDER BY date DESC'
 
